@@ -23,6 +23,12 @@
   </div>
 </header>
 
+<!-- ── v1.3.0 Anniversary banner — CEO #2 ── -->
+<div id="anniversary-banner" class="banner anniversary-banner" hidden></div>
+
+<!-- ── v1.3.0 Generate Last Month CTA banner — DR2 state machine ── -->
+<div id="cta-banner" class="banner cta-banner" hidden data-state="idle"></div>
+
 <!-- Main card: rings + stats -->
 <div class="main-card">
   <div class="rings-container">
@@ -112,12 +118,22 @@
   </div>
 </div>
 
-<!-- 7-day history with mini rings -->
+<!-- v1.3.0 history-card extended: month link + 7-day history (DR3) -->
 <div class="history-card">
   <div class="section-title">
-    <span class="zh">7日历史</span>
-    <span class="en" style="display:none">7-Day History</span>
+    <span class="zh">本月 + 历史</span>
+    <span class="en" style="display:none">This Month + History</span>
   </div>
+
+  <!-- Living Wrapped entry — DR3 -->
+  <a href="#capsule=current" class="this-month-link" id="this-month-link">
+    <span class="this-month-label" id="this-month-label">—</span>
+    <span class="this-month-summary" id="this-month-summary">—</span>
+    <span class="this-month-arrow">›</span>
+  </a>
+
+  <div class="history-divider"></div>
+
   <div class="history-rings" id="history-rings">
     <!-- filled by JS -->
   </div>
@@ -260,6 +276,107 @@
   <div id="date-detail-sections" class="date-detail-sections">
     <!-- filled by JS -->
   </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════
+     v1.3.0 Living Wrapped — Capsule Overlay (DR1 hero hierarchy,
+     DR4 highlights gated, DR6 calendar grid, DR7 a11y baseline)
+     ════════════════════════════════════════════════════════════════════ -->
+<div id="page-capsule" class="detail-page capsule-overlay"
+     role="dialog" aria-modal="true" aria-label="Monthly Wrapped"
+     aria-hidden="true">
+  <div class="detail-header">
+    <button class="back-btn" id="capsule-back" aria-label="Close capsule">
+      <svg width="9" height="15" viewBox="0 0 9 15" fill="none" aria-hidden="true">
+        <path d="M7.5 1.5L2 7.5L7.5 13.5" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="zh">返回</span><span class="en" style="display:none">Back</span>
+    </button>
+    <span id="capsule-locked-flag" class="capsule-locked-flag" hidden>
+      <span class="zh">已封存</span><span class="en" style="display:none">Locked</span>
+    </span>
+  </div>
+
+  <!-- HERO — DR1 main-from hierarchy (72/48/36) -->
+  <div class="capsule-hero" id="capsule-hero">
+    <div class="capsule-period-label" id="capsule-period-label">—</div>
+    <div class="capsule-hero-numbers">
+      <div class="hero-num hero-num-primary" style="color:var(--red)">
+        <div class="hero-num-value" id="capsule-tokens">—</div>
+        <div class="hero-num-label">
+          <span class="zh">消耗</span><span class="en" style="display:none">Tokens</span>
+        </div>
+      </div>
+      <div class="hero-num hero-num-secondary" style="color:var(--green)">
+        <div class="hero-num-value" id="capsule-focus">—</div>
+        <div class="hero-num-label">
+          <span class="zh">专注</span><span class="en" style="display:none">Focus</span>
+        </div>
+      </div>
+      <div class="hero-num hero-num-tertiary" style="color:var(--blue)">
+        <div class="hero-num-value" id="capsule-tools">—</div>
+        <div class="hero-num-label">
+          <span class="zh">行动</span><span class="en" style="display:none">Calls</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- vs previous (delta chips) — Q7 first-month suppression -->
+  <div class="capsule-delta-strip" id="capsule-delta-strip"></div>
+
+  <!-- Highlights — DR4 gated layout (3 counts list + best-day narrative) -->
+  <div class="capsule-section capsule-highlights" id="capsule-highlights"></div>
+
+  <!-- Personal Records — CEO #1 -->
+  <div class="capsule-section capsule-records" id="capsule-records"></div>
+
+  <!-- Calendar grid — DR6 (5x7 calendar replacing 30-strip) -->
+  <div class="capsule-section">
+    <div class="capsule-section-title">
+      <span class="zh">每日</span><span class="en" style="display:none">Daily</span>
+    </div>
+    <div class="calendar-grid" id="capsule-calendar"></div>
+  </div>
+
+  <!-- By Agent -->
+  <div class="capsule-section capsule-by-agent" id="capsule-by-agent"></div>
+
+  <!-- Inline note — CEO #3 -->
+  <div class="capsule-section capsule-note-section">
+    <div class="capsule-section-title">
+      <span class="zh">关于这个月</span><span class="en" style="display:none">About this month</span>
+    </div>
+    <textarea id="capsule-note" class="capsule-note"
+      maxlength="5000" rows="3"
+      placeholder="What were you building? (saved automatically)"></textarea>
+    <div class="capsule-note-status" id="capsule-note-status"></div>
+  </div>
+
+  <!-- Footer: file location + open folder button -->
+  <div class="capsule-footer" id="capsule-footer"></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════
+     v1.3.0 Capsule Shelf (DR3 mention) — list of past capsules
+     ════════════════════════════════════════════════════════════════════ -->
+<div id="page-shelf" class="detail-page shelf-overlay"
+     role="dialog" aria-modal="true" aria-label="Capsule Shelf"
+     aria-hidden="true">
+  <div class="detail-header">
+    <button class="back-btn" id="shelf-back" aria-label="Close shelf">
+      <svg width="9" height="15" viewBox="0 0 9 15" fill="none" aria-hidden="true">
+        <path d="M7.5 1.5L2 7.5L7.5 13.5" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="zh">返回</span><span class="en" style="display:none">Back</span>
+    </button>
+    <h2 class="shelf-title">
+      <span class="zh">月份柜</span><span class="en" style="display:none">Capsule Shelf</span>
+    </h2>
+  </div>
+  <div id="shelf-list" class="shelf-list"></div>
 </div>
 
 <script src="rings.js"></script>

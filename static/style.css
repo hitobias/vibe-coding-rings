@@ -678,3 +678,421 @@ footer {
   .ring-stats { width: 100%; }
   .history-day-svg { width: 56px; height: 56px; }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+ * v1.3.0 Living Wrapped Components (per /plan-design-review DR1-DR7)
+ *
+ * Design rationale:
+ *   - .capsule-overlay reuses .detail-page slide pattern (translateX)
+ *   - .hero-num-* uses staggered sizes 72/48/36 per Pass 1 hierarchy decision
+ *   - .delta-chip is a new pill component, color-matched to ring color
+ *   - .calendar-grid replaces a per-day strip (Pass 6 — solves mobile + adds
+ *     month-identity; same layout works on desktop and mobile)
+ *   - .banner uses .surface 16px radius, single line, state machine via
+ *     [data-state] attribute
+ *   - All a11y: ESC closes overlays, role=dialog + aria-label, calendar
+ *     cells have aria-label, 44px touch targets
+ * ════════════════════════════════════════════════════════════════════════ */
+
+/* ── this-month-link in history-card (DR3 entry point) ── */
+.this-month-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 12px 10px;
+  margin: -8px -8px 0;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--text);
+  transition: background 0.2s;
+  cursor: pointer;
+}
+.this-month-link:hover { background: var(--surface-2); }
+.this-month-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.this-month-summary {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  flex: 1;
+  text-align: left;
+  margin-left: 12px;
+}
+.this-month-arrow {
+  font-size: 22px;
+  color: var(--text-muted);
+  line-height: 1;
+}
+.history-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 14px -4px 14px;
+  opacity: 0.6;
+}
+
+/* ── Banner state machine (CTA + anniversary) — DR2 ── */
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.banner-msg { flex: 1; }
+.banner-action {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+  min-height: 44px; /* DR7 touch target */
+}
+.banner-action:hover { background: var(--border); }
+.cta-banner[data-state="success"] { border-color: var(--green); color: var(--green); }
+.cta-banner[data-state="fail"]    { border-color: var(--red); color: var(--red); }
+.anniversary-banner {
+  border-color: var(--streak);
+  color: var(--streak);
+}
+
+/* ── Capsule overlay container ── */
+.capsule-overlay {
+  /* inherits .detail-page (slide, full-screen, scrolling) */
+}
+.capsule-locked-flag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 14px;
+}
+
+.capsule-hero {
+  margin-bottom: 32px;
+}
+.capsule-period-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+.capsule-hero-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+.hero-num-value {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.hero-num-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+.hero-num-primary   .hero-num-value { font-size: 72px; }
+.hero-num-secondary .hero-num-value { font-size: 48px; }
+.hero-num-tertiary  .hero-num-value { font-size: 36px; }
+
+/* ── Delta strip (vs previous) ── */
+.capsule-delta-strip {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 28px;
+  flex-wrap: wrap;
+}
+.delta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 18px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.delta-chip-arrow { font-weight: 700; }
+.delta-chip.up::before    { content: "↑ "; font-weight: 700; }
+.delta-chip.down::before  { content: "↓ "; font-weight: 700; }
+.delta-chip.zero          { color: var(--text-muted); }
+.delta-chip.zero::before  { content: "= "; font-weight: 700; }
+.capsule-delta-baseline {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* ── Capsule sections (highlights, by_agent, records, calendar) ── */
+.capsule-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 22px;
+  margin-bottom: 16px;
+}
+.capsule-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+/* ── Highlights gated layout — DR4 ── */
+.highlights-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.highlights-row + .highlights-row {
+  border-top: 1px solid var(--border);
+}
+.highlights-label { color: var(--text-muted); }
+.highlights-value { font-weight: 600; color: var(--text); }
+.highlights-best-day {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--text);
+}
+.highlights-best-day-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--red);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 4px;
+}
+.highlights-best-day-text {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* ── Calendar grid — DR6 ── */
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.calendar-weekday {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: center;
+  padding-bottom: 6px;
+}
+.calendar-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border-radius: 10px;
+  min-height: 44px;            /* DR7 touch target */
+  cursor: default;
+}
+.calendar-cell.empty { visibility: hidden; }
+.calendar-cell.weekend .calendar-day-num { color: var(--text-muted); opacity: 0.6; }
+.calendar-cell:hover { background: var(--surface-2); }
+.calendar-day-num {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.calendar-cell.today .calendar-day-num {
+  color: var(--text);
+  font-weight: 700;
+}
+.calendar-cell-svg { display: block; }
+
+/* ── Personal Records — CEO #1 ── */
+.records-line {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.records-line + .records-line {
+  border-top: 1px solid var(--border);
+}
+.records-label { color: var(--text-muted); }
+.records-value { font-weight: 700; color: var(--text); }
+.records-best-line {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* ── By Agent block ── */
+.by-agent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.by-agent-row + .by-agent-row {
+  border-top: 1px solid var(--border);
+}
+.by-agent-name { flex: 1; font-weight: 600; }
+.by-agent-num { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 48px; text-align: right; }
+
+/* ── Inline note (CEO #3) ── */
+.capsule-note {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px;
+  resize: vertical;
+  min-height: 60px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.capsule-note:focus { border-color: var(--text-muted); }
+.capsule-note-status {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 6px;
+  height: 14px;
+}
+
+/* ── Capsule footer ── */
+.capsule-footer {
+  margin-top: 16px;
+  padding: 14px 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.capsule-folder-button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 14px;
+  cursor: pointer;
+  min-height: 44px;
+  transition: background 0.2s;
+}
+.capsule-folder-button:hover { background: var(--surface-2); }
+
+/* ── Shelf overlay (DR3) ── */
+.shelf-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+.shelf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+.shelf-spine {
+  display: grid;
+  grid-template-columns: 70px 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-decoration: none;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  min-height: 44px;
+}
+.shelf-spine:hover { background: var(--surface-2); transform: translateX(2px); }
+.shelf-spine.current { border-color: var(--blue); }
+.shelf-period-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: 0.04em;
+}
+.shelf-summary {
+  font-size: 13px;
+  color: var(--text-muted);
+  display: flex;
+  gap: 14px;
+}
+.shelf-empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.shelf-arrow { color: var(--text-muted); font-size: 22px; }
+
+/* ── Mobile responsive (DR6 calendar grid works at 375px) ── */
+@media (max-width: 640px) {
+  .capsule-hero-numbers {
+    flex-direction: column;
+    gap: 18px;
+    align-items: flex-start;
+  }
+  .hero-num-primary   .hero-num-value { font-size: 56px; }
+  .hero-num-secondary .hero-num-value { font-size: 38px; }
+  .hero-num-tertiary  .hero-num-value { font-size: 30px; }
+  .capsule-section { padding: 14px 16px; }
+  .calendar-grid { gap: 4px; }
+  .calendar-cell { padding: 4px 0; }
+  .shelf-spine {
+    grid-template-columns: 60px 1fr auto;
+    gap: 10px;
+  }
+}

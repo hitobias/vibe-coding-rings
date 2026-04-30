@@ -1,9 +1,11 @@
 from __future__ import annotations
+import logging
 import sys
 import threading
 import time
 import webbrowser
-from datetime import date
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import uvicorn
@@ -12,8 +14,16 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from agent_providers import _local_tz
 from config import Goals, load_config, save_config
-from data_collector import collect_day_metrics, collect_history, calc_streak, collect_hourly, _PROVIDERS
+import capsule
+from data_collector import (
+    collect_day_metrics, collect_history, calc_streak, collect_hourly,
+    collect_period_metrics,
+    _PROVIDERS,
+)
+
+logger = logging.getLogger("vibe-coding-rings")
 
 # When running as a py2app bundle, Resources/ is two levels above the binary.
 if getattr(sys, "frozen", False):
@@ -22,7 +32,27 @@ else:
     BASE_DIR = Path(__file__).parent
 PORT = 8765
 
-app = FastAPI(title="Vibe Coding Rings")
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    """
+    Startup: pre-warm the past-day immutable cache for the current month
+    in a background thread so the first /api/capsule/current is sub-100ms
+    even on a heavy ~/.claude/projects directory.
+    """
+    def _prewarm():
+        try:
+            goals = load_config()
+            today = datetime.now().astimezone(_local_tz()).date()
+            month_start = date(today.year, today.month, 1)
+            collect_period_metrics(month_start, today, goals)
+        except Exception as e:
+            logger.warning("pre-warm failed (non-fatal): %s", e)
+
+    threading.Thread(target=_prewarm, daemon=True, name="capsule-prewarm").start()
+    yield
+
+
+app = FastAPI(title="Vibe Coding Rings", lifespan=_lifespan)
 
 # Callbacks invoked after goals are saved (used by menubar.py for instant refresh)
 _goals_changed_callbacks: list = []
@@ -193,6 +223,107 @@ def api_hourly(metric: str = "tokens", d: str = ""):
         "total": total_map[metric],
         "goal": goal_map[metric],
     }
+
+
+# ---------- v1.3.0 Living Wrapped capsule API ----------
+
+
+class CapsuleNoteIn(BaseModel):
+    text: str
+
+
+def _is_valid_period_id(period_id: str) -> bool:
+    if len(period_id) != 7 or period_id[4] != "-":
+        return False
+    try:
+        y = int(period_id[:4])
+        m = int(period_id[5:7])
+    except ValueError:
+        return False
+    return 1900 <= y <= 9999 and 1 <= m <= 12
+
+
+@app.get("/api/capsule/current")
+def api_capsule_current():
+    """Live current-month Wrapped view. Polled every 60s by the overlay."""
+    goals = load_config()
+    return capsule.build_current_view(goals=goals)
+
+
+@app.get("/api/capsule/{period_id}")
+def api_capsule_get(period_id: str):
+    """
+    Archived snapshot, OR live view if period_id is the current month, OR
+    404 with a hint payload if neither (UI shows the Generate CTA).
+    """
+    if not _is_valid_period_id(period_id):
+        raise HTTPException(status_code=400, detail="period_id must be YYYY-MM")
+    if period_id == capsule.current_period_id():
+        goals = load_config()
+        return capsule.build_current_view(goals=goals)
+    snap = capsule.read_snapshot(period_id)
+    if snap is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"action": "generate", "period_id": period_id},
+        )
+    return snap
+
+
+@app.get("/api/capsules")
+def api_capsule_list():
+    """
+    List of capsule period_ids sorted descending (newest first), plus the
+    current-month period_id flagged so the shelf UI can show "April (live)".
+    """
+    return {
+        "current": capsule.current_period_id(),
+        "snapshots": capsule.list_snapshots(),
+    }
+
+
+@app.post("/api/capsule/{period_id}")
+def api_capsule_generate(period_id: str):
+    """
+    Generate (or regenerate) a locked snapshot. Used by the CTA banner and
+    by the menubar "Generate Last Month Capsule" entry. Synchronous —
+    callers expect to see the saved snapshot in the response.
+    """
+    if not _is_valid_period_id(period_id):
+        raise HTTPException(status_code=400, detail="period_id must be YYYY-MM")
+    if period_id == capsule.current_period_id():
+        raise HTTPException(
+            status_code=400,
+            detail="cannot lock the current month — open #capsule=current instead",
+        )
+    try:
+        snap = capsule.write_snapshot(period_id)
+    except Exception as e:
+        logger.exception("capsule write failed for %s", period_id)
+        raise HTTPException(status_code=500, detail=f"write failed: {e}") from e
+    return snap
+
+
+@app.patch("/api/capsule/{period_id}/note")
+def api_capsule_update_note(period_id: str, body: CapsuleNoteIn):
+    """CEO #3: edit the inline note on a locked capsule."""
+    if not _is_valid_period_id(period_id):
+        raise HTTPException(status_code=400, detail="period_id must be YYYY-MM")
+    if period_id == capsule.current_period_id():
+        raise HTTPException(
+            status_code=400,
+            detail="current-month view doesn't have a saved note — generate the snapshot first",
+        )
+    snap = capsule.update_snapshot_note(period_id, body.text)
+    if snap is None:
+        raise HTTPException(status_code=404, detail="snapshot not found")
+    return snap
+
+
+@app.get("/api/anniversaries")
+def api_anniversaries():
+    """CEO #2: capsules that match an anniversary of today (1mo, 3mo, 6mo, 1yr+)."""
+    return {"matches": capsule.anniversary_matches()}
 
 
 # ---------- Static files (after API routes) ----------

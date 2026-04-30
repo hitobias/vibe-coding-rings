@@ -15,12 +15,37 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import uvicorn
+import capsule
 from config import load_config
 from data_collector import collect_day_metrics, collect_history, calc_streak
 
 PORT = 8765
 REFRESH_INTERVAL = 60  # seconds
 _PLATFORM = platform.system()
+
+
+# ── v1.3.0 capsule menu helpers (shared by both branches) ─────────────────────
+
+def _open_url(path: str) -> None:
+    """Open a URL on the running dashboard server."""
+    webbrowser.open(f"http://localhost:{PORT}{path}")
+
+
+def _generate_and_open_last_month() -> None:
+    """
+    Synchronously generate last month's capsule (if missing) and open it.
+    Called from the menubar "Generate Last Month Capsule" entry. Failures
+    are logged to stderr; the menubar app keeps running.
+    """
+    try:
+        current_pid = capsule.current_period_id()
+        prev_pid = capsule.prev_period_id(current_pid)
+        # Idempotent: write_snapshot overwrites if the file exists, but the
+        # user_note is preserved across regeneration.
+        capsule.write_snapshot(prev_pid)
+        _open_url(f"/#capsule={prev_pid}")
+    except Exception as e:
+        print(f"[VCR] Generate last-month capsule failed: {e}", file=sys.stderr)
 
 
 # ── Formatters (shared) ──────────────────────────────────────────────────────
@@ -128,6 +153,14 @@ if _PLATFORM == "Darwin":
             self._item_streak = rumps.MenuItem("—")
             self._item_streak.enabled = False
 
+            # v1.3.0 Living Wrapped entries (DR2 menu items)
+            self._item_capsule_current = rumps.MenuItem(
+                "—", callback=lambda _: _open_url("/#capsule=current"))
+            self._item_capsule_shelf = rumps.MenuItem(
+                "—", callback=lambda _: _open_url("/#shelf"))
+            self._item_capsule_gen = rumps.MenuItem(
+                "—", callback=lambda _: _generate_and_open_last_month())
+
             self._item_open = rumps.MenuItem("—", callback=lambda _: webbrowser.open(f"http://localhost:{PORT}"))
             self._item_quit = rumps.MenuItem("—", callback=rumps.quit_application)
 
@@ -141,6 +174,10 @@ if _PLATFORM == "Darwin":
                 self._item_tools,
                 None,
                 self._item_streak,
+                None,
+                self._item_capsule_current,
+                self._item_capsule_shelf,
+                self._item_capsule_gen,
                 None,
                 self._item_open,
                 None,
@@ -186,6 +223,9 @@ if _PLATFORM == "Darwin":
                     self._item_focus.title  = f"专注   {foc_str} / {goals.focus_min} 分钟  ({_fmt_pct(metrics.focus_pct)})"
                     self._item_tools.title  = f"行动   {tol_str} / {goals.tool_calls} 次  ({_fmt_pct(metrics.tool_pct)})"
                     self._item_streak.title = f"🔥  连续达标 {streak} 天"
+                    self._item_capsule_current.title = "📅  打开本月 Wrapped"
+                    self._item_capsule_shelf.title   = "🗂  月份柜"
+                    self._item_capsule_gen.title     = "💾  生成上月胶囊"
                     self._item_open.title   = "打开看板 ↗"
                     self._item_quit.title   = "退出"
                 else:
@@ -193,6 +233,9 @@ if _PLATFORM == "Darwin":
                     self._item_focus.title  = f"Focus   {foc_str} / {goals.focus_min} min  ({_fmt_pct(metrics.focus_pct)})"
                     self._item_tools.title  = f"Action   {tol_str} / {goals.tool_calls} calls  ({_fmt_pct(metrics.tool_pct)})"
                     self._item_streak.title = f"🔥  {streak}-day streak"
+                    self._item_capsule_current.title = "📅  Open Current Wrapped"
+                    self._item_capsule_shelf.title   = "🗂  Capsule Shelf"
+                    self._item_capsule_gen.title     = "💾  Generate Last Month Capsule"
                     self._item_open.title   = "Open Dashboard ↗"
                     self._item_quit.title   = "Quit"
 
@@ -230,6 +273,9 @@ else:
             self._focus_text  = "—"
             self._tools_text  = "—"
             self._streak_text = "—"
+            self._capsule_current_text = "—"
+            self._capsule_shelf_text   = "—"
+            self._capsule_gen_text     = "—"
             self._open_text   = "Open Dashboard ↗"
             self._quit_text   = "Quit"
 
@@ -243,6 +289,14 @@ else:
                     pystray.MenuItem(lambda item: self._tools_text,  lambda icon, item: self._open_detail("tools")),
                     pystray.Menu.SEPARATOR,
                     pystray.MenuItem(lambda item: self._streak_text, None, enabled=False),
+                    pystray.Menu.SEPARATOR,
+                    # v1.3.0 Living Wrapped entries
+                    pystray.MenuItem(lambda item: self._capsule_current_text,
+                                     lambda icon, item: _open_url("/#capsule=current")),
+                    pystray.MenuItem(lambda item: self._capsule_shelf_text,
+                                     lambda icon, item: _open_url("/#shelf")),
+                    pystray.MenuItem(lambda item: self._capsule_gen_text,
+                                     lambda icon, item: _generate_and_open_last_month()),
                     pystray.Menu.SEPARATOR,
                     pystray.MenuItem(lambda item: self._open_text,   lambda icon, item: webbrowser.open(f"http://localhost:{PORT}")),
                     pystray.MenuItem(lambda item: self._quit_text,   lambda icon, item: self._icon.stop()),
@@ -286,6 +340,9 @@ else:
                     self._focus_text  = f"专注   {foc_str} / {goals.focus_min} 分钟  ({_fmt_pct(metrics.focus_pct)})"
                     self._tools_text  = f"行动   {tol_str} / {goals.tool_calls} 次  ({_fmt_pct(metrics.tool_pct)})"
                     self._streak_text = f"🔥  连续达标 {streak} 天"
+                    self._capsule_current_text = "📅  打开本月 Wrapped"
+                    self._capsule_shelf_text   = "🗂  月份柜"
+                    self._capsule_gen_text     = "💾  生成上月胶囊"
                     self._open_text   = "打开看板 ↗"
                     self._quit_text   = "退出"
                 else:
@@ -293,6 +350,9 @@ else:
                     self._focus_text  = f"Focus   {foc_str} / {goals.focus_min} min  ({_fmt_pct(metrics.focus_pct)})"
                     self._tools_text  = f"Action   {tol_str} / {goals.tool_calls} calls  ({_fmt_pct(metrics.tool_pct)})"
                     self._streak_text = f"🔥  {streak}-day streak"
+                    self._capsule_current_text = "📅  Open Current Wrapped"
+                    self._capsule_shelf_text   = "🗂  Capsule Shelf"
+                    self._capsule_gen_text     = "💾  Generate Last Month Capsule"
                     self._open_text   = "Open Dashboard ↗"
                     self._quit_text   = "Quit"
 
